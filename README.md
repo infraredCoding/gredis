@@ -8,6 +8,11 @@ The following is the goals/specs that this project aims to achieve.
   - [x] GET
   - [x] SET
   - [x] DELETE
+- [x] Base Storage Behaviour (TTL Based)
+  - [x] GET
+  - [x] SET
+  - [x] DELETE
+  - [x] LEN
 - [ ] RESP Deserialization (Only for the given commands below)
 - [ ] RESP Serialization (Only for the given commands below)
 - [ ] SET key val pair
