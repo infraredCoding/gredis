@@ -1,7 +1,8 @@
-package main
+package store
 
 import (
 	"fmt"
+	"sort"
 	"time"
 )
 
@@ -20,6 +21,16 @@ func NewTTLStore(ttl time.Duration) *TTLStore {
 		data: make(map[string]ttlEntry),
 		ttl:  ttl,
 	}
+}
+
+func (s *TTLStore) Keys() []string {
+	keys := make([]string, 0, len(s.data))
+
+	for key := range s.data {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	return keys
 }
 
 func (s *TTLStore) Get(key string) (string, error) {

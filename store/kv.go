@@ -1,8 +1,9 @@
-package main
+package store
 
 import (
 	"errors"
 	"fmt"
+	"sort"
 )
 
 type Store struct {
@@ -21,6 +22,16 @@ func checkEmptyKey(key string) error {
 		return errors.New("ERROR: key cannot be empty")
 	}
 	return nil
+}
+
+func (s *Store) Keys() []string {
+	keys := make([]string, 0, len(s.data))
+
+	for key := range s.data {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	return keys
 }
 
 func (s *Store) Get(key string) (string, error) {
@@ -48,3 +59,5 @@ func (s *Store) Set(key, val string) error {
 func (s *Store) Delete(key string) {
 	delete(s.data, key)
 }
+
+func (s *Store) Len() int { return len(s.data) }
