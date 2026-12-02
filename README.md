@@ -8,6 +8,7 @@ The following is the goals/specs that this project aims to achieve.
   - [x] GET
   - [x] SET
   - [x] DELETE
+  - [x] LEN
 - [x] Base Storage Behaviour (TTL Based)
   - [x] GET
   - [x] SET

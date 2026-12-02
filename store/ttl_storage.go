@@ -3,10 +3,12 @@ package store
 import (
 	"fmt"
 	"sort"
+	"sync"
 	"time"
 )
 
 type TTLStore struct {
+	mu   sync.RWMutex
 	data map[string]ttlEntry
 	ttl  time.Duration
 }
@@ -24,6 +26,9 @@ func NewTTLStore(ttl time.Duration) *TTLStore {
 }
 
 func (s *TTLStore) Keys() []string {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
 	keys := make([]string, 0, len(s.data))
 
 	for key := range s.data {
@@ -38,6 +43,9 @@ func (s *TTLStore) Get(key string) (string, error) {
 		return "", err
 	}
 
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
 	val, ok := s.data[key]
 	if !ok || time.Now().After(val.expiresAt) {
 		delete(s.data, key)
@@ -51,9 +59,22 @@ func (s *TTLStore) Set(key string, val string) error {
 		return err
 	}
 
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
 	s.data[key] = ttlEntry{value: val, expiresAt: time.Now().Add(s.ttl)}
 	return nil
 }
 
-func (s *TTLStore) Delete(key string) { delete(s.data, key) }
-func (s *TTLStore) Len() int          { return len(s.data) }
+func (s *TTLStore) Delete(key string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	delete(s.data, key)
+}
+
+func (s *TTLStore) Len() int {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	return len(s.data)
+}
