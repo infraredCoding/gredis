@@ -14,8 +14,8 @@ The following is the goals/specs that this project aims to achieve.
   - [x] SET
   - [x] DELETE
   - [x] LEN
-- [ ] RESP Deserialization (Only for the given commands below)
-- [ ] RESP Serialization (Only for the given commands below)
+- [x] RESP Deserialization (Only for the given commands below)
+- [x] RESP Serialization (Only for the given commands below)
 - [ ] SET key val pair
 - [ ] GET val by key
 - [ ] Handle Race Conditions
