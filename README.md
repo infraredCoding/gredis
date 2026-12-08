@@ -16,9 +16,9 @@ The following is the goals/specs that this project aims to achieve.
   - [x] LEN
 - [x] RESP Deserialization (Only for the given commands below)
 - [x] RESP Serialization (Only for the given commands below)
-- [ ] SET key val pair
-- [ ] GET val by key
-- [ ] Handle Race Conditions
+- [x] Server setup
+- [x] Handle Race Conditions
+- [ ] Handle Command Line Args w/ custom TTL
 
 
 ## Architecture

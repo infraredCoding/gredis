@@ -1,26 +1,33 @@
 package main
 
 import (
+	"flag"
 	"fmt"
-	"gredis/parser"
+	"gredis/conn"
+	"gredis/store"
+	"time"
 )
 
-const defaultAddr = ":3040"
+const defaultAddr = ":6379"
 
 func main() {
 	fmt.Println("Starting GRedis")
-	//	simulating startup
-	payload := []byte("*2\r\n$3\r\nSET\r\n$3\r\nkey\r\n$3\r\nval\r\n")
-	cmd, err := parser.Deserialize(payload)
-	if err != nil {
-		fmt.Println(err)
+	var storer store.Storer
+
+	storeType := flag.String("store", "kv", "Store Type: kv, ttl")
+
+	switch *storeType {
+	case "kv":
+		storer = store.NewStore()
+	case "ttl":
+		storer = store.NewTTLStore(5 * time.Minute)
+	default:
+		fmt.Printf("Unknown store type: %s", *storeType)
 		return
 	}
-	fmt.Println(cmd.Op, cmd.Key, cmd.Value)
 
-	bytes, _ := parser.Serialize(cmd)
-	fmt.Println(bytes)
-	fmt.Println(string(bytes))
+	server := conn.NewGRedServer(defaultAddr, &storer)
 
-	fmt.Println("GRedis started at port ", defaultAddr)
+	server.Start()
+	defer server.Close()
 }
