@@ -2,6 +2,7 @@ package parser
 
 import (
 	"bufio"
+	"errors"
 	"fmt"
 	"gredis/store"
 	"io"
@@ -18,6 +19,32 @@ type Command struct {
 type Result struct {
 	Value any
 	Err   error
+}
+
+type Decoder struct {
+	br      *bufio.Reader
+	maxBulk int
+}
+
+const maxBulkLen = 8 << 20
+
+func NewDecoder(r io.Reader, maxBulk int) *Decoder {
+	return &Decoder{br: bufio.NewReader(r), maxBulk: maxBulk}
+}
+
+func (d *Decoder) readLine() ([]byte, error) {
+	line, err := d.br.ReadSlice('\n')
+	if errors.Is(err, bufio.ErrBufferFull) {
+		return nil, fmt.Errorf("[ERROR]: buffer full, input command too large")
+	}
+	if err != nil {
+		return nil, err
+	}
+	if len(line) < 2 || line[len(line)-2] != '\r' {
+		return nil, fmt.Errorf("[ERROR]: malformed frame")
+	}
+
+	return line[:len(line)-2], nil
 }
 
 func Execute(s store.Storer, c Command) Result {
@@ -46,9 +73,9 @@ func Execute(s store.Storer, c Command) Result {
 	}
 }
 
-func Deserialize(r io.Reader) (*Command, error) {
-	reader := bufio.NewReader(r)
-	line, err := reader.ReadString('\n')
+func Deserialize(d *Decoder) (*Command, error) {
+	r := d.br
+	line, err := d.readLine()
 	if err != nil {
 		return nil, err
 	}
@@ -57,7 +84,7 @@ func Deserialize(r io.Reader) (*Command, error) {
 		return nil, fmt.Errorf("expected RESP array")
 	}
 
-	count, err := strconv.Atoi(strings.TrimSpace(line[1:]))
+	count, err := strconv.Atoi(string(line[1:]))
 	if err != nil {
 		return nil, err
 	}
@@ -70,7 +97,7 @@ func Deserialize(r io.Reader) (*Command, error) {
 
 	for i := 0; i < count; i++ {
 		// Read bulk string header
-		header, err := reader.ReadString('\n')
+		header, err := r.ReadString('\n')
 		if err != nil {
 			return nil, err
 		}
@@ -79,19 +106,17 @@ func Deserialize(r io.Reader) (*Command, error) {
 			return nil, fmt.Errorf("expected bulk string")
 		}
 
-		length, err := strconv.Atoi(strings.TrimSpace(header[1:]))
-		if err != nil {
-			return nil, err
+		n, err := strconv.ParseInt(string(header), 10, 64)
+		if err != nil || n < 0 {
+			return nil, fmt.Errorf("[DESER ERROR]: length of item is invalid")
 		}
-
-		if length < 0 {
-			return nil, fmt.Errorf("invalid bulk string length")
+		if n > maxBulkLen {
+			return nil, fmt.Errorf("[DESER ERROR]: bulk item is too large")
 		}
-
-		// Read exactly the specified number of bytes
+		length := int(n)
 		data := make([]byte, length+2)
 
-		if _, err := io.ReadFull(reader, data); err != nil {
+		if _, err := io.ReadFull(r, data); err != nil {
 			return nil, err
 		}
 

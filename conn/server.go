@@ -7,7 +7,9 @@ import (
 	"gredis/parser"
 	"gredis/store"
 	"io"
+	"log"
 	"net"
+	"runtime/debug"
 )
 
 type GRedServer struct {
@@ -45,11 +47,18 @@ func (s *GRedServer) Start() error {
 
 func (s *GRedServer) handleConnection(conn net.Conn) {
 	defer conn.Close()
+	defer func() {
+		if r := recover(); r != nil {
+			log.Fatalf("panic in connection handler addr: %s\npanic: %v\nstack:%s",
+				conn.RemoteAddr(), r, string(debug.Stack()))
+		}
+	}()
 
 	reader := bufio.NewReader(conn)
 
 	for {
-		cmd, err := parser.Deserialize(reader)
+		decoder := parser.NewDecoder(reader, 100)
+		cmd, err := parser.Deserialize(decoder)
 		if err != nil {
 			if errors.Is(err, io.EOF) {
 				fmt.Println("[SERVER]: Client disconnected")
