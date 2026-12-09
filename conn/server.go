@@ -4,7 +4,7 @@ import (
 	"bufio"
 	"errors"
 	"fmt"
-	"gredis/parser"
+	"gredis/resp"
 	"gredis/store"
 	"io"
 	"log"
@@ -49,16 +49,16 @@ func (s *GRedServer) handleConnection(conn net.Conn) {
 	defer conn.Close()
 	defer func() {
 		if r := recover(); r != nil {
-			log.Fatalf("panic in connection handler addr: %s\npanic: %v\nstack:%s",
+			log.Printf("panic in connection handler addr: %s panic: %v\nstack:%s",
 				conn.RemoteAddr(), r, string(debug.Stack()))
 		}
 	}()
 
-	reader := bufio.NewReader(conn)
+	decoder := resp.NewDecoder(conn, 100)
+	writer := bufio.NewWriter(conn)
 
 	for {
-		decoder := parser.NewDecoder(reader, 100)
-		cmd, err := parser.Deserialize(decoder)
+		cmd, err := resp.Deserialize(decoder)
 		if err != nil {
 			if errors.Is(err, io.EOF) {
 				fmt.Println("[SERVER]: Client disconnected")
@@ -68,16 +68,15 @@ func (s *GRedServer) handleConnection(conn net.Conn) {
 			return
 		}
 
-		result := parser.Execute(*s.store, *cmd)
+		result := resp.Execute(*s.store, *cmd)
 
-		response, err := parser.Serialize(result)
-		if err != nil {
+		if err := resp.Encode(writer, result); err != nil {
 			fmt.Printf("[SERIALIZER ERROR]: %v\n", err)
-			continue
+			// Keep the client in sync instead of leaving it waiting.
+			_, _ = writer.WriteString("-ERR internal error\r\n")
 		}
 
-		_, err = conn.Write(response)
-		if err != nil {
+		if err := writer.Flush(); err != nil {
 			return
 		}
 	}

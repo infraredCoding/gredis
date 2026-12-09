@@ -1,8 +1,6 @@
 package store
 
 import (
-	"errors"
-	"fmt"
 	"sort"
 	"sync"
 )
@@ -21,7 +19,7 @@ func NewStore() *Store {
 // helper functions
 func checkEmptyKey(key string) error {
 	if key == "" {
-		return errors.New("ERROR: key cannot be empty")
+		return ErrEmptyKey
 	}
 	return nil
 }
@@ -49,8 +47,7 @@ func (s *Store) Get(key string) (string, error) {
 
 	val, ok := s.data[key]
 	if !ok {
-		err := fmt.Errorf("ERROR: key %s does not exist", key)
-		return "", err
+		return "", ErrNotFound
 	}
 	return val, nil
 }

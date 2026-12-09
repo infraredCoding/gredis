@@ -1,7 +1,6 @@
 package store
 
 import (
-	"fmt"
 	"sort"
 	"sync"
 	"time"
@@ -49,7 +48,7 @@ func (s *TTLStore) Get(key string) (string, error) {
 	val, ok := s.data[key]
 	if !ok || time.Now().After(val.expiresAt) {
 		delete(s.data, key)
-		return "", fmt.Errorf("ERROR: key %s does not exist", key)
+		return "", ErrNotFound
 	}
 	return val.value, nil
 }

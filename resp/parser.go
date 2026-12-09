@@ -1,7 +1,6 @@
-package parser
+package resp
 
 import (
-	"bufio"
 	"errors"
 	"fmt"
 	"gredis/store"
@@ -16,60 +15,42 @@ type Command struct {
 	Value string
 }
 
-type Result struct {
-	Value any
-	Err   error
-}
-
-type Decoder struct {
-	br      *bufio.Reader
-	maxBulk int
-}
-
-const maxBulkLen = 8 << 20
-
-func NewDecoder(r io.Reader, maxBulk int) *Decoder {
-	return &Decoder{br: bufio.NewReader(r), maxBulk: maxBulk}
-}
-
-func (d *Decoder) readLine() ([]byte, error) {
-	line, err := d.br.ReadSlice('\n')
-	if errors.Is(err, bufio.ErrBufferFull) {
-		return nil, fmt.Errorf("[ERROR]: buffer full, input command too large")
+func errReply(err error) Reply {
+	// Never echo arbitrary bytes into the wire error.
+	switch {
+	case errors.Is(err, store.ErrEmptyKey):
+		return Err("ERR key is empty")
+	case errors.Is(err, store.ErrBulkTooLarge):
+		return Err("ERR request too large")
+	default:
+		return Err("ERR internal error")
 	}
-	if err != nil {
-		return nil, err
-	}
-	if len(line) < 2 || line[len(line)-2] != '\r' {
-		return nil, fmt.Errorf("[ERROR]: malformed frame")
-	}
-
-	return line[:len(line)-2], nil
 }
 
-func Execute(s store.Storer, c Command) Result {
+func Execute(s store.Storer, c Command) Reply {
 	switch c.Op {
 	case "SET":
 		if err := s.Set(c.Key, c.Value); err != nil {
-			return Result{Err: err}
+			return errReply(err)
 		}
-		return Result{Value: "OK"}
+		return OK()
 	case "GET":
 		val, err := s.Get(c.Key)
-		if err != nil {
-			return Result{Err: err}
+		if errors.Is(err, store.ErrNotFound) {
+			return Nil()
 		}
-		return Result{Value: val}
+		if err != nil {
+			return errReply(err)
+		}
+		return Str(val)
 	case "DELETE":
 		s.Delete(c.Key)
-		return Result{Value: "OK"}
+		return Num(1)
 	case "LEN":
 		length := s.Len()
-		return Result{Value: strconv.Itoa(length)}
+		return Num(int64(length))
 	default:
-		return Result{
-			Err: fmt.Errorf("unsupported command: %s", c.Op),
-		}
+		return Err("Unsupported Command")
 	}
 }
 
@@ -106,7 +87,8 @@ func Deserialize(d *Decoder) (*Command, error) {
 			return nil, fmt.Errorf("expected bulk string")
 		}
 
-		n, err := strconv.ParseInt(string(header), 10, 64)
+		n, err := strconv.ParseInt(strings.Replace(header[1:], "\r\n", "", 1), 10, 64)
+		fmt.Println(n, err)
 		if err != nil || n < 0 {
 			return nil, fmt.Errorf("[DESER ERROR]: length of item is invalid")
 		}
@@ -160,25 +142,5 @@ func Deserialize(d *Decoder) (*Command, error) {
 
 	default:
 		return nil, fmt.Errorf("unsupported command: %s", args[0])
-	}
-}
-
-func Serialize(r Result) ([]byte, error) {
-	if r.Err != nil {
-		return []byte(fmt.Sprintf("-ERR %s\r\n", r.Err.Error())), nil
-	}
-
-	switch v := r.Value.(type) {
-	case string:
-		return []byte(fmt.Sprintf("+%s\r\n", v)), nil
-
-	case int:
-		return []byte(fmt.Sprintf(":%d\r\n", v)), nil
-
-	case nil:
-		return []byte("$-1\r\n"), nil
-
-	default:
-		return nil, fmt.Errorf("unsupported response type")
 	}
 }

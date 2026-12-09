@@ -14,6 +14,7 @@ def send_command(sock, *args):
         encoded = str(arg).encode()
         command += f"${len(encoded)}\r\n{arg}\r\n"
 
+    print(command.encode())
     sock.sendall(command.encode())
 
 

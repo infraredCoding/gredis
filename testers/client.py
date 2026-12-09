@@ -14,22 +14,42 @@ def send_command(sock, *args):
         encoded = str(arg).encode()
         command += f"${len(encoded)}\r\n{arg}\r\n"
 
+    print(command.encode())
     sock.sendall(command.encode())
 
+def read_line(sock):
+    data = b""
 
-def read_response(sock):
-    """Read a simple RESP response."""
-    response = b""
-
-    while not response.endswith(b"\r\n"):
+    while not data.endswith(b"\r\n"):
         chunk = sock.recv(1)
-
         if not chunk:
             raise ConnectionError("Server disconnected")
+        data += chunk
 
-        response += chunk
+    return data[:-2]
 
-    return response.decode().strip()
+def read_response(sock):
+    line = read_line(sock)
+
+    if line.startswith(b"$"):
+        length = int(line[1:])
+
+        if length == -1:
+            return None
+
+        data = b""
+        while len(data) < length + 2:
+            chunk = sock.recv(length + 2 - len(data))
+            if not chunk:
+                raise ConnectionError("Server disconnected")
+            data += chunk
+
+        if data[length:] != b"\r\n":
+            raise ConnectionError("Invalid bulk string terminator")
+
+        return data[:length].decode(errors="replace")
+
+    return line.decode(errors="replace")
 
 
 def main():
