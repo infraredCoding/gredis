@@ -7,8 +7,9 @@ experience.
 Benchmarks were run with `redis-benchmark` against the local server (see `benchmarks/set.txt`, `benchmarks/get.txt`).
 
 ### Test environment (recorded)
-- OS/Platform: not recorded in benchmark files
-- CPU/RAM: not recorded in benchmark files
+- OS/Platform: Microsoft Windows 11 64-bit
+- CPU: Intel i5 11th Gen
+- RAM: 16GB
 - Go version: see `go.mod` (Go 1.27)
 - Server: `gredis` TCP server on `127.0.0.1:6379` (default run), store mode not explicitly recorded in the result files (assumed default KV unless noted otherwise)
 - Tool: `redis-benchmark` (multi-thread: no)
