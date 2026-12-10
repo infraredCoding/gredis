@@ -16,7 +16,6 @@ type Command struct {
 }
 
 func errReply(err error) Reply {
-	// Never echo arbitrary bytes into the wire error.
 	switch {
 	case errors.Is(err, store.ErrEmptyKey):
 		return Err("ERR key is empty")

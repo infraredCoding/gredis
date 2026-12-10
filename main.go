@@ -28,6 +28,13 @@ func main() {
 
 	server := conn.NewGRedServer(defaultAddr, &storer)
 
-	server.Start()
+	err := server.Start()
+	fmt.Printf("Started GRedis Server at port %s\n", defaultAddr)
+	
 	defer server.Close()
+
+	if err != nil {
+		fmt.Printf("Error starting server %v\n", err)
+		return
+	}
 }
